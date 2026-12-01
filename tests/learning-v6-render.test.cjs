@@ -48,3 +48,18 @@ test('descriptive bands include each integer boundary for WHOQOL-OLD and ULS-8',
   loneliness:categories([8,15,16,23,24,32],['Kesepian rendah','Kesepian sedang','Kesepian tinggi'],['8–15','16–23','24–32'])
  });
 });
+
+
+test('Askep groups all 149 diagnosis codes once and filters physiologic subcategories',()=>{
+ const {context}=harness();
+ const result=JSON.parse(vm.runInContext(`JSON.stringify({all:careDiagnosisOptions(''),physiology:careDiagnosisOptions('fisiologis'),plan:views.careplan()})`,context));
+ const codes=html=>[...html.matchAll(/value="(D\.[0-9]+)"/g)].map(match=>match[1]);
+ assert.equal(codes(result.all).length,149);
+ assert.equal(new Set(codes(result.all)).size,149);
+ assert.equal((result.all.match(/<optgroup /g)||[]).length,14);
+ assert.match(result.all,/Fisiologis — Respirasi/);
+ assert.match(result.physiology,/<optgroup label="Respirasi">\s*<option value="D\.0001">/);
+ assert.equal(codes(result.physiology).length,73);
+ assert.doesNotMatch(result.physiology,/D\.0077/);
+ assert.match(result.plan,/id="careDxCategory"/);
+});
