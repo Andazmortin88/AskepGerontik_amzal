@@ -1,5 +1,7 @@
 name: Release QA
 on:
+  pull_request:
+    branches: [main]
   push:
     branches: [review/role-dashboards-weekly-20261113, main]
 permissions:
