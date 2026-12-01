@@ -20,3 +20,33 @@ test('an export response arriving after account disposal cannot create a patient
  global.document=document;global.URL={createObjectURL(){downloads++;return 'blob:synthetic'},revokeObjectURL(){}};global.GerontikProgress=require('../progress.js');global.GerontikPractice=require('../practice-schedule.js');global.GerontikAnalysisExport=api;
  try{workspace=require('../role-workspace.js').connect({profile:()=>({roles:['lecturer']}),roster:()=>({id:'r'}),page:()=> 'export-analysis',render:()=>workspace.afterRender(),week:()=>1,module:()=> '01',state:()=>full(),notice(){},api:async action=>action==='monitoring'?{students:[{id:'r',name:'SIM',nim:'SIM',group:'A',weeks:[1,2].map(w=>global.GerontikProgress.weekProgress({},w))}]}:new Promise(resolve=>resolveExport=resolve)});workspace.afterRender();await new Promise(setImmediate);for(const [selector,value]of [['#analysisGroup','all'],['#analysisSource','current'],['#analysisWeek','all'],['#analysisDelimiter',';']])document.querySelector(selector).value=value;const button={...node(),dataset:{work:'export-data'}},pending=events.click({target:{closest:()=>button},preventDefault(){}});await new Promise(setImmediate);workspace.dispose();resolveExport({records:[record()],generatedAt:'2026-11-13'});await pending;assert.equal(downloads,0);}finally{global.document=oldDocument;global.URL=oldUrl;}
 });
+
+test('Excel contains three sheets, numeric zero and no executable formulas',()=>{
+ const recordRow=api.row(record());
+ recordRow.student_name='=SUM(1,1)';
+ const files=new Map(), data=Buffer.from(api.xlsx([recordRow]));
+ for(let offset=0;data.readUInt32LE(offset)===0x04034b50;){
+  const length=data.readUInt32LE(offset+18),nameLength=data.readUInt16LE(offset+26);
+  const start=offset+30+nameLength;
+  files.set(data.toString('utf8',offset+30,start),data.toString('utf8',start,start+length));
+  offset=start+length;
+ }
+ assert.match(files.get('xl/workbook.xml'),/Demografi Lansia.*Isian 17 Instrumen.*Kamus Data/);
+ assert.match(files.get('xl/worksheets/sheet1.xml'),/<t xml:space="preserve">=SUM\(1,1\)<\/t>/);
+ assert.match(files.get('xl/worksheets/sheet2.xml'),/<v>0<\/v>/);
+ assert.match(files.get('xl/worksheets/sheet3.xml'),/barthel_b1_score/);
+ assert(![...files.values()].some(xml=>xml.includes('<f>')));
+});
+
+test('incomplete view can find a student with 17 instruments and unfinished care in the selected week',()=>{
+ const ui=require('../role-workspace.js');
+ const progress=(week,complete)=>({week,complete,instruments:17,percent:complete?100:60,askepPercent:complete?100:20,missing:complete?[]:[{label:'Lengkapi asuhan'}]});
+ const rows=[
+  {id:'a',linked:true,name:'Belum lengkap minggu pertama',weeks:[progress(1,false),progress(2,true)]},
+  {id:'b',linked:true,name:'Belum lengkap minggu kedua',weeks:[progress(1,true),progress(2,false)]}
+ ];
+ const view=ui.cohortHTML(rows,'incomplete',{incompleteWeek:2});
+ assert.match(view,/Belum lengkap minggu kedua/);
+ assert.match(view,/Instrumen 17\/17/);
+ assert.doesNotMatch(view,/Belum lengkap minggu pertama/);
+});
