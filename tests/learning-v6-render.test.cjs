@@ -27,3 +27,24 @@ test('UCLA ULS-8 flags scored responses and suppresses interpretation for incomp
  JSON.stringify({total:complete.total,flags:complete.flagged.map(i=>i.id),incomplete:incomplete.complete,focus:incomplete.focus})`,context);
  assert.deepEqual(JSON.parse(result),{total:11,flags:['u3'],incomplete:false});
 });
+
+
+test('descriptive bands include each integer boundary for WHOQOL-OLD and ULS-8',()=>{
+ const {context}=harness();
+ const result=vm.runInContext(`JSON.stringify(Object.fromEntries([
+  ['whoqol',[24,55,56,87,88,120],1,5],
+  ['loneliness',[8,15,16,23,24,32],1,4]
+ ].map(([key,totals,min,max])=>[key,totals.map(total=>{
+  let left=total-min*INSTRUMEN[key].items.length;
+  State.instrumen[1][key]=Object.fromEntries(INSTRUMEN[key].items.map(i=>{
+   const extra=Math.min(left,max-min);left-=extra;return [i.id,min+extra];
+  }));
+  const r=assessmentV5(key,1);
+  return [r.total,r.category,r.range];
+ })])))`,context);
+ const categories=(scores,labels,ranges)=>scores.map((score,index)=>[score,labels[Math.floor(index/2)]+' (kategori deskriptif)',ranges[Math.floor(index/2)]]);
+ assert.deepEqual(JSON.parse(result),{
+  whoqol:categories([24,55,56,87,88,120],['Kualitas hidup buruk','Kualitas hidup sedang','Kualitas hidup baik'],['24–55','56–87','88–120']),
+  loneliness:categories([8,15,16,23,24,32],['Kesepian rendah','Kesepian sedang','Kesepian tinggi'],['8–15','16–23','24–32'])
+ });
+});
