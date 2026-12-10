@@ -6,7 +6,7 @@
  const status=message=>{const e=document.getElementById('accountStatus');e.textContent=message;};
  const clone=x=>JSON.parse(JSON.stringify(x));
  async function api(action,payload={}){const g=generation,subject=profile?.userId;const {data:{session},error}=await auth.auth.getSession();if(error||!session)throw Error('Sesi berakhir. Masuk kembali dengan Google.');if(g!==generation||subject&&session.user.id!==subject)throw Error('Akun berubah. Muat ulang halaman.');const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),25000);try{const response=await fetch(CONFIG.url+'/functions/v1/gerontik-learning-api',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token,apikey:CONFIG.key},body:JSON.stringify({action,payload:{period:CONFIG.period,...payload}}),signal:controller.signal});const result=await response.json();if(g!==generation||subject&&profile?.userId!==subject)throw Error('Permintaan dari sesi sebelumnya dibatalkan.');if(!response.ok||result.status!=='success')throw Object.assign(Error(result.message||'Permintaan belum berhasil.'),{status:response.status,result});return result;}finally{clearTimeout(timer);}}
- function gate(message){const destination=location.hash.slice(1);if(pages.some(([id])=>id===destination)){try{sessionStorage.setItem('gerontik-v6-next',destination);}catch{}} document.getElementById('learningLayout').hidden=true;const e=document.getElementById('accountGate');e.hidden=false;e.replaceChildren();const h=document.createElement('h1');h.textContent=message;const a=document.createElement('a');a.href='portal.html?masuk=1&classic=1';a.textContent='Buka halaman akun';e.append(h,a);status(message);}
+ function gate(message){window.GerontikLoading?.hide();const destination=location.hash.slice(1);if(pages.some(([id])=>id===destination)){try{sessionStorage.setItem('gerontik-v6-next',destination);}catch{}} document.getElementById('learningLayout').hidden=true;const e=document.getElementById('accountGate');e.hidden=false;e.replaceChildren();const h=document.createElement('h1');h.textContent=message;const a=document.createElement('a');a.href='portal.html?masuk=1&classic=1';a.textContent='Buka halaman akun';e.append(h,a);status(message);}
  function installState(state,reviews=[]){serverReviews=reviews;db=model.applyReviews(model.normalize(state||{},selectedRoster),reviews);State=db.clinicalState;}
  function isLocked(){return !!sync?.locked||documentInfo?.status==='FINAL';}
  function editable(){return !!sync?.loaded&&!sync.conflict&&!isLocked()&&!staff();}
@@ -21,9 +21,9 @@
   document.getElementById('accountGate').hidden=true;document.getElementById('learningLayout').hidden=false;document.body.classList.add('account-ready');document.getElementById('role').value=staff()?'teacher':'student';page='dashboard';competencyEditing=null;render();status(sync?.conflict?'Konflik versi: salinan lokal tetap tersedia.':'Portofolio dimuat dari server · Revisi '+(sync?.revision||documentInfo?.revision||0));if(sync?.dirty&&!sync.conflict)await flush();
  }
  if(location.hash==='#skin'){clinicalModule='11';history.replaceState(null,'','#assessment');}const legacySkinIndex=pages.findIndex(x=>x[0]==='skin');if(legacySkinIndex>=0)pages.splice(legacySkinIndex,1);const goBeforeRoles=go;go=function(p){if(p==='skin'){clinicalModule='11';p='assessment';}goBeforeRoles(p);};
- const originalRender=render;render=function(){if(!profile||!selectedRoster)return;originalRender();const mutation='[data-student],[data-demo],[data-hfield],[data-answer],[data-numeric],[data-clear-answer],[data-analysis],[data-plan],[data-care],[data-eval],[data-save-clinical],#newDx,#addAnalysis,#addPlan,[data-remove-plan],[data-remove-analysis]';if(isLocked()||sync?.conflict){$('#app').querySelectorAll(mutation).forEach(e=>e.disabled=true);$('#app').querySelectorAll('form:not(.reviewForm):not(.competencyReview) input,form:not(.reviewForm):not(.competencyReview) textarea,form:not(.reviewForm):not(.competencyReview) select,form:not(.reviewForm):not(.competencyReview) button,[data-comp-edit],[data-edit]').forEach(e=>e.disabled=true);$('#app').insertAdjacentHTML('afterbegin',`<div class="banner">${sync?.conflict?'Ada konflik versi. Unduh cadangan dan muat versi server dari panel akun.':'Dokumen FINAL — isian mahasiswa hanya dapat dibaca. Dosen dapat membuka koreksi dengan alasan tercatat.'}</div>`);}
+ const originalRender=render;render=function(){if(!profile||!selectedRoster&&!staff())return;originalRender();const mutation='[data-student],[data-demo],[data-hfield],[data-answer],[data-numeric],[data-clear-answer],[data-analysis],[data-plan],[data-care],[data-eval],[data-save-clinical],#newDx,#addAnalysis,#addPlan,[data-remove-plan],[data-remove-analysis]';if(staff()||isLocked()||sync?.conflict){$('#app').querySelectorAll(mutation).forEach(e=>e.disabled=true);$('#app').querySelectorAll('form:not(.reviewForm):not(.competencyReview) input,form:not(.reviewForm):not(.competencyReview) textarea,form:not(.reviewForm):not(.competencyReview) select,form:not(.reviewForm):not(.competencyReview) button,[data-comp-edit],[data-edit]').forEach(e=>e.disabled=true);$('#app').insertAdjacentHTML('afterbegin',`<div class="banner">${staff()?'Mode dosen: isian mahasiswa hanya dapat dibaca. Gunakan menu review untuk memberi penilaian.':sync?.conflict?'Ada konflik versi. Unduh cadangan dan muat versi server dari panel akun.':'Dokumen FINAL — isian mahasiswa hanya dapat dibaca. Dosen dapat membuka koreksi dengan alasan tercatat.'}</div>`);}
   $('#app').querySelectorAll('[data-student]').forEach(e=>{if(['nama','nim','status','kelas'].includes(e.dataset.student))e.disabled=true;});$('#reset')?.remove();$('#learningLayout a[href*="classic=1"]')?.toggleAttribute('hidden',!staff());const role=$('#role');role.hidden=true;role.disabled=true;
-  if(page==='assessment'&&db.v6Migration?.legacyPhysical?.[clinicalWeek])$('#app').insertAdjacentHTML('afterbegin',`<details class="card section"><summary>Catatan pemeriksaan dari versi sebelumnya · Minggu ${clinicalWeek}</summary><p style="white-space:pre-wrap">${esc(db.v6Migration.legacyPhysical[clinicalWeek])}</p></details>`);const ukom=document.createElement('a');ukom.className='v6-ukom-link';ukom.href='https://ukom.nursinggeniuscare.co.id/';ukom.target='_blank';ukom.rel='noopener noreferrer';ukom.textContent='Latihan UKOM ↗';ukom.setAttribute('aria-label','Latihan UKOM Health Pro, membuka tab baru');$('#nav').append(ukom);workspace?.afterRender();if(page==='dashboard'&&isLocked())accountPanel();if(page==='archive')loadArchive().catch(saveError);
+  if(page==='assessment'&&db.v6Migration?.legacyPhysical?.[clinicalWeek])$('#app').insertAdjacentHTML('afterbegin',`<details class="card section"><summary>Catatan pemeriksaan dari versi sebelumnya · Minggu ${clinicalWeek}</summary><p style="white-space:pre-wrap">${esc(db.v6Migration.legacyPhysical[clinicalWeek])}</p></details>`);const ukom=document.createElement('a');ukom.className='v6-ukom-link';ukom.href='https://ukom.nursinggeniuscare.co.id/';ukom.target='_blank';ukom.rel='noopener noreferrer';ukom.textContent='Latihan UKOM ↗';ukom.setAttribute('aria-label','Latihan UKOM Health Pro, membuka tab baru');$('#nav').append(ukom);workspace?.afterRender();if(page==='dashboard'&&isLocked())accountPanel();if(page==='archive')loadArchive().catch(saveError);if(staff()&&!selectedRoster&&!['dashboard','monitoring','incomplete','submissions','reminders','export-analysis','archive','sop','video','catalog','matrix'].includes(page))$('#app').innerHTML='<section class="card"><h1>Portofolio mahasiswa</h1><p>Belum ada peserta dalam bimbingan ini. Menu tetap tersedia; isian dapat ditinjau setelah mahasiswa melengkapi profil awal.</p></section>';
  };
  function accountPanel(){const section=document.createElement('section');section.className='card section';section.innerHTML=`<h2>Status portofolio</h2><p>${esc(selectedRoster.name)} · ${esc(selectedRoster.nim)} · Periode ${esc(CONFIG.period)} · Revisi ${sync?.revision||documentInfo?.revision||0} · ${isLocked()?'FINAL':'DRAFT'}</p><div class="account-actions"><button class="btn light" id="v6Reload">Muat ulang dari server</button><button class="btn light" id="v6Backup">Unduh cadangan</button>${!staff()?'<button class="btn" id="v6Final">Finalisasi portofolio</button>':isLocked()?'<button class="btn" id="v6Reopen">Buka koreksi FINAL</button>':''}</div>`;$('#app').append(section);$('#v6Reload').onclick=async()=>{if(sync?.dirty&&!sync.conflict)await flush().catch(saveError);if(sync?.dirty&&!sync.conflict)return;try{if(sync?.conflict){const answer=await ask({title:'Gunakan versi server?',message:'Unduh cadangan lokal terlebih dahulu. Memuat server tidak menggabungkan salinan konflik.'});if(!answer)return;localStorage.setItem(sync.key+':conflict-backup',JSON.stringify({state:sync.localConflict||sync.state,savedAt:new Date().toISOString()}));localStorage.removeItem(sync.key);}await reloadPortfolio();}catch(e){saveError(e);}};$('#v6Backup').onclick=()=>download('Cadangan_Gerontik_'+selectedRoster.nim+'.json',JSON.stringify({period:CONFIG.period,revision:sync?.revision||documentInfo?.revision||0,state:sync?.localConflict||db},null,2),'application/json');
   if($('#v6Final')){$('#v6Final').disabled=!editable();$('#v6Final').onclick=async()=>{try{await flush();const missing=GerontikProgress.portfolioMissing(model.saveState(db));if(missing.length){await ask({title:'Portofolio belum lengkap',message:missing.slice(0,8).join('; '),accept:'Tutup'});return;}const answer=await ask({title:'Finalisasi portofolio?',message:'Dokumen akan dikunci pada revisi tersimpan. Dosen dapat membuka koreksi dengan alasan tercatat.',accept:'Kirim FINAL'});if(!answer)return;await sync.flush(true);documentInfo={revision:sync.revision,status:'FINAL'};render();toast('Portofolio FINAL tersimpan di server.');}catch(e){saveError(e);}};}
@@ -38,116 +38,64 @@
  async function loadArchive(){$('#inlinePdfReview')?.remove();const g=generation,result=await api('listPdf',{offset:0});if(g!==generation||page!=='archive')return;$('#v6PdfResults').innerHTML=`<table><thead><tr><th>Mahasiswa</th><th>Revisi dokumen</th><th>Status / umpan balik</th><th>Aksi</th></tr></thead><tbody>${result.reports.map(r=>`<tr><td>${esc(r.student)}</td><td>${r.document_revision}<br>${r.submission?`Minggu ${r.submission.week} · kiriman ke-${r.submission.attempt}`:'Arsip lama — belum terikat kiriman mingguan'}</td><td>${esc(r.review_status||'Belum ditinjau')}<br>${esc(r.feedback||'')}</td><td><button class="btn light" data-pdf-open="${r.id}">Buka PDF</button>${staff()?`<button class="btn light" data-pdf-review="${r.id}" data-revision="${r.review_revision}">Tinjau</button>`:''}</td></tr>`).join('')||'<tr><td colspan="4">Belum ada PDF.</td></tr>'}</tbody></table>${result.hasMore?'<p>Arsip menampilkan 50 berkas terbaru. Daftar lengkap tersedia melalui manajemen akun.</p>':''}`;document.querySelectorAll('[data-pdf-open]').forEach(b=>b.onclick=async()=>{b.disabled=true;try{const r=await api('openPdf',{reportId:b.dataset.pdfOpen});if(g!==generation||page!=='archive')return;let host=$('#inlinePdfReview');if(!host){host=document.createElement('section');host.id='inlinePdfReview';host.className='card section';$('#v6PdfResults').after(host);}const report=result.reports.find(x=>x.id===b.dataset.pdfOpen);host.innerHTML=`<h2>PDF ${esc(report.student)} · revisi ${report.document_revision}</h2>${report.submission?`<p>Minggu ${report.submission.week}, pengiriman ke-${report.submission.attempt}.</p>`:'<p>Arsip lama; tidak ditautkan otomatis ke kiriman baru.</p>'}<p>Umpan balik PDF berlaku untuk berkas ini. Persetujuan tugas mingguan dilakukan pada menu Periksa kiriman.</p><iframe title="PDF mahasiswa untuk ditinjau" style="width:100%;height:70vh;border:1px solid #ccd5e5" referrerpolicy="no-referrer"></iframe><p><a target="_blank" rel="noopener noreferrer">Buka PDF di tab baru</a></p>${staff()?`<form id="inlinePdfComment"><label for="pdfCommentText">Komentar dosen</label><textarea id="pdfCommentText" required maxlength="3000">${esc(report.feedback||'')}</textarea><label for="pdfCommentDecision">Keputusan berkas</label><select id="pdfCommentDecision"><option>Perlu revisi</option><option>Terverifikasi</option></select><button class="btn">Simpan komentar PDF</button><p role="status"></p></form>`:''}`;host.querySelector('iframe').src=r.url;host.querySelector('a').href=r.url;host.scrollIntoView({block:'start'});const f=$('#inlinePdfComment');if(f)f.onsubmit=async e=>{e.preventDefault();const submit=f.querySelector('button');submit.disabled=true;try{const p={reportId:report.id,expectedRevision:report.review_revision,status:$('#pdfCommentDecision').value,comment:$('#pdfCommentText').value.trim()},signature=JSON.stringify(p);if(!operations.has(signature))operations.set(signature,crypto.randomUUID());await api('reviewPdf',{...p,operationId:operations.get(signature)});if(g!==generation)return;await loadArchive();toast('Komentar PDF tersimpan.');}catch(e){f.querySelector('[role=status]').textContent=e.message;submit.disabled=false;}};}catch(e){saveError(e);}finally{if(b.isConnected)b.disabled=false;}});document.querySelectorAll('[data-pdf-review]').forEach(b=>b.onclick=()=>document.querySelector('[data-pdf-open="'+b.dataset.pdfReview+'"]').click());if($('#v6UploadPdf'))$('#v6UploadPdf').onclick=uploadPdf;
  }
  async function uploadPdf(file,binding){if(!binding?.submissionId)throw Error('Pilih kiriman mingguan sebagai sumber PDF.');if(!(file instanceof File))file=$('#v6PdfFile')?.files[0];if(!file||file.type!=='application/pdf'||file.size>15728640)return toast('Pilih PDF maksimal 15 MB.');const g=generation,subject=profile.userId,b=$('#v6UploadPdf')||$('#archiveGeneratedPdf');if(b)b.disabled=true;try{const revision=binding.revision,bytes=await file.arrayBuffer(),hash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].join(',');const signature=subject+':'+binding.submissionId+':'+revision+':'+hash;if(pendingPdf?.signature!==signature)pendingPdf={signature,id:crypto.randomUUID()};const {data:{session}}=await auth.auth.getSession();if(g!==generation||!session||session.user.id!==subject)throw Error('Sesi berubah.');const form=new FormData();form.append('action','uploadPdf');form.append('payload',JSON.stringify({period:CONFIG.period,reportId:pendingPdf.id,expectedRevision:revision,submissionId:binding.submissionId}));form.append('file',file);const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),60000);let response,result;try{response=await fetch(CONFIG.url+'/functions/v1/gerontik-learning-api',{method:'POST',headers:{Authorization:'Bearer '+session.access_token,apikey:CONFIG.key},body:form,signal:controller.signal});result=await response.json();}finally{clearTimeout(timer);}if(g!==generation)return;if(!response.ok||result.status!=='success')throw Error(result.message||'PDF belum tersimpan.');pendingPdf=null;toast('PDF kiriman tersimpan di arsip dosen.');if(page==='archive')await loadArchive();return result.report;}catch(e){throw e;}finally{if(g===generation&&b)b.disabled=false;}}
- async function practiceProfile(action,payload={}){
-  const generationAtStart=generation;
-  const {data,error}=await auth.rpc('gerontik_practice_profile',{p_action:action,p_period:CONFIG.period,...payload});
-  if(generationAtStart!==generation)throw Error('Sesi berubah. Buka kembali halaman.');
-  if(error)throw Error(error.message);
-  return data;
- }
- const groupStatus={pending:'Menunggu verifikasi dosen',approved:'Kelompok terverifikasi',revision_requested:'Perlu diperbaiki'};
- function profileForm(host,user,roster,{request,groups},onSaved){
-  host.innerHTML=`<form class="card section" id="studentProfileForm">
-   <h1>${request?'Profil Mahasiswa':'Lengkapi Profil Mahasiswa'}</h1>
-   ${request?`<p>${esc(groupStatus[request.status])}.${request.review_note?' '+esc(request.review_note):''}</p>`:''}
-   <label>Nama lengkap <input name="studentName" autocomplete="name" maxlength="120" required></label>
-   <label>NIM <input name="studentNim" maxlength="40" required></label>
-   <label>Email Google <input name="studentEmail" type="email" readonly></label>
-   <label>Kelompok praktik <select name="studentGroup" required><option value="">Pilih kelompok</option></select></label>
-   <p>Dosen memverifikasi kelompok yang Anda ajukan. Anda dapat membuka tugas praktik setelah menyimpan profil.</p>
-   <button class="btn" type="submit">Simpan profil</button>
-   <p role="status" aria-live="polite"></p>
-  </form>`;
+ function profileForm(host,user,roster,enrollment,onSaved){
+  const request=enrollment.profile,options=enrollment.options;
+  if(!options?.supervisors?.length||!options.programs?.length||!options.groups?.length)throw Error('Pilihan profil belum tersedia. Muat ulang halaman.');
+  host.innerHTML=`<form class="card section" id="studentProfileForm"><p class="eyebrow">SELAMAT DATANG DI RUANG MAHASISWA</p><h1>${request?.activated_at?'Profil mahasiswa':'Lengkapi profil awal'}</h1><p>Isi identitas dan pilihan praktik Anda. Setelah disimpan, akun langsung aktif dan seluruh menu mahasiswa dapat digunakan.</p><label>Nama lengkap <input name="studentName" autocomplete="name" maxlength="120" required></label><div class="profile-fields"><label>NIM <input name="studentNim" maxlength="40" required aria-describedby="nimHint"></label><label>Email Google <input name="studentEmail" type="email" readonly></label></div><p id="nimHint" class="tiny">Gunakan NIM resmi. Angka nol di awal tetap disimpan.</p><label>Dosen pembimbing <select name="studentSupervisor" required><option value="">Pilih pembimbing</option></select></label><div class="profile-fields"><label>Kelompok praktik <select name="studentGroup" required><option value="">Pilih kelompok</option></select></label><label>Program mahasiswa <select name="studentProgram" required><option value="">Pilih program</option></select></label></div><button class="btn" type="submit">${request?.activated_at?'Simpan perubahan':'Simpan & buka dashboard'}</button><p role="status" aria-live="polite"></p></form>`;
   const form=host.querySelector('form'),fields=form.elements;
-  for(const group of groups)fields.studentGroup.add(new Option(group,group));
-  fields.studentName.value=request?.submitted_name||user.user_metadata?.gerontik_profile?.name||roster.name||'';
-  fields.studentNim.value=request?.submitted_nim||roster.nim||'';
-  fields.studentEmail.value=user.email||profile.email||'';
-  fields.studentGroup.value=request?.requested_group||'';
+  options.supervisors.forEach(s=>fields.studentSupervisor.add(new Option(s.name,s.email)));
+  options.groups.forEach(g=>fields.studentGroup.add(new Option('Kelompok '+g,String(g))));
+  options.programs.forEach(p=>fields.studentProgram.add(new Option(p,p)));
+  fields.studentName.value=request?.submitted_name||roster?.name||user.user_metadata?.full_name||profile.name||'';
+  fields.studentNim.value=request?.submitted_nim||roster?.nim||'';fields.studentEmail.value=user.email||profile.email;
+  fields.studentSupervisor.value=request?.supervisor_email||'';
+  fields.studentGroup.value=String(request?.requested_group||roster?.group_name||'').replace(/^Kelompok /,'');
+  fields.studentProgram.value=request?.program||roster?.program||'';
   const notice=form.querySelector('[role=status]'),button=form.querySelector('button');
-  form.onsubmit=async event=>{
-   event.preventDefault();
-   if(button.disabled)return;
-   button.disabled=true;
-   notice.textContent='Menyimpan profil…';
-   try{
-    const saved=await practiceProfile('save',{p_roster_id:roster.id,p_name:fields.studentName.value.trim(),
-     p_nim:fields.studentNim.value.trim(),p_group:fields.studentGroup.value,p_revision:request?.revision||0});
-    onSaved(saved);
-   }catch(err){notice.textContent=err.message;button.disabled=false;}
-  };
+  form.onsubmit=async event=>{event.preventDefault();if(button.disabled||!form.reportValidity())return;button.disabled=true;notice.textContent='Menyimpan profil dan mengaktifkan akun…';window.GerontikLoading?.show('Menyiapkan dashboard mahasiswa…');
+   try{await api('enrollStudent',{name:fields.studentName.value.trim(),nim:fields.studentNim.value.trim(),supervisorEmail:fields.studentSupervisor.value,group:Number(fields.studentGroup.value),program:fields.studentProgram.value,expectedRevision:request?.revision||0});const boot=await api('bootstrap');profile=boot.profile;rosters=boot.roster||[];selectedRoster=rosters[0];if(!selectedRoster||boot.enrollment?.required)throw Error('Profil tersimpan, tetapi dashboard belum berhasil dimuat. Muat ulang halaman.');await onSaved(boot.enrollment);}
+   catch(err){notice.textContent=err.message;button.disabled=false;}finally{window.GerontikLoading?.hide();}
+  };fields.studentName.focus();
  }
- function practiceDialog(title){
-  const dialog=document.createElement('dialog');
-  dialog.className='account-dialog';
-  dialog.innerHTML=`<form method="dialog"><h2>${esc(title)}</h2><button class="btn light">Tutup</button></form><section></section>`;
-  dialog.addEventListener('close',()=>dialog.remove(),{once:true});
-  document.body.append(dialog);
-  dialog.showModal();
-  return dialog;
- }
- async function reviewPracticeProfiles(dialog){
-  const host=dialog.querySelector('section');
-  try{
-   const rows=await practiceProfile('list');
-   if(!dialog.isConnected)return;
-   host.innerHTML=rows.map((r,i)=>`<article class="card section"><h3>${esc(r.submitted_name)}</h3>
-    <p>NIM diajukan: ${esc(r.submitted_nim)} · NIM daftar: ${esc(r.official_nim||'Belum tercatat')}</p>
-    <p>Nama pada daftar: ${esc(r.official_name)} · Kelompok tercatat: ${esc(r.official_group||'Belum ditetapkan')}</p>
-    <p>Kelompok diajukan: <strong>${esc(r.requested_group)}</strong> · ${esc(groupStatus[r.status])}</p>
-    ${r.review_note?`<p>${esc(r.review_note)}</p>`:''}
-    ${r.status==='pending'?`<div class="actions"><button class="btn" data-i="${i}" data-action="approve">Verifikasi kelompok</button><button class="btn light" data-i="${i}" data-action="return">Minta perbaikan</button></div>`:''}</article>`).join('')||'<p>Belum ada pengajuan profil mahasiswa bimbingan.</p>';
-   for(const button of host.querySelectorAll('[data-action]'))button.onclick=async()=>{
-    const row=rows[Number(button.dataset.i)],action=button.dataset.action;
-    const note=action==='return'?await ask({title:'Catatan perbaikan profil',text:true,accept:'Kirim catatan'}):null;
-    if(action==='return'&&!note)return;
-    const decisionButtons=button.closest('article').querySelectorAll('[data-action]');
-    decisionButtons.forEach(b=>b.disabled=true);
-    try{
-     await practiceProfile(action,{p_roster_id:row.roster_id,p_revision:row.revision,p_note:note});
-     await reviewPracticeProfiles(dialog);
-     if(action==='approve')void workspace.refresh();
-    }catch(err){toast(err.message);decisionButtons.forEach(b=>b.disabled=false);}
-   };
-  }catch(err){host.textContent=err.message;}
- }
- async function start(){if(!window.supabase)return gate('Komponen login gagal dimuat. Periksa koneksi.');auth=supabase.createClient(CONFIG.url,CONFIG.key,{auth:{flowType:'pkce',detectSessionInUrl:true,persistSession:true,autoRefreshToken:true}});auth.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'||event==='SIGNED_IN'&&profile&&session?.user.id!==profile.userId){generation++;clearTimeout(saveTimer);sync?.close();sync=null;notifications?.dispose();notifications=null;workspace?.dispose();workspace=null;profile=null;db=empty();State=initClinical();location.replace('portal.html?masuk=1');}});const {data:{session}}=await auth.auth.getSession();if(!session){try{const destination=location.hash.slice(1);if(pages.some(([id])=>id===destination))sessionStorage.setItem('gerontik-v6-next',destination);}catch{}location.replace('portal.html?masuk=1');return;}const boot=await api('bootstrap');profile=boot.profile;rosters=boot.roster||[];
+ function practiceDialog(title){const dialog=document.createElement('dialog');dialog.className='account-dialog';dialog.innerHTML=`<form method="dialog"><h2>${esc(title)}</h2><button class="btn light">Tutup</button></form><section></section>`;dialog.addEventListener('close',()=>dialog.remove(),{once:true});document.body.append(dialog);dialog.showModal();return dialog;}
+
+ async function start(){
+  window.GerontikLoading?.show('Memeriksa akun dan menyiapkan ruang praktik…');
+  if(!window.supabase)return gate('Komponen login gagal dimuat. Periksa koneksi.');
+  auth=supabase.createClient(CONFIG.url,CONFIG.key,{auth:{flowType:'pkce',detectSessionInUrl:true,persistSession:true,autoRefreshToken:true}});
+  auth.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'||event==='SIGNED_IN'&&profile&&session?.user.id!==profile.userId){generation++;clearTimeout(saveTimer);sync?.close();sync=null;notifications?.dispose();notifications=null;workspace?.dispose();workspace=null;profile=null;db=empty();State=initClinical();location.replace('portal.html?masuk=1');}});
+  const {data:{session},error}=await auth.auth.getSession();if(error)throw error;
+  if(!session){try{const destination=location.hash.slice(1);if(pages.some(([id])=>id===destination))sessionStorage.setItem('gerontik-v6-next',destination);}catch{}location.replace('portal.html?masuk=1');return;}
+  const boot=await api('bootstrap');profile=boot.profile;rosters=boot.roster||[];selectedRoster=rosters[0];let enrollment=boot.enrollment;
   for(const id of ['monitoring','incomplete','submissions','reminders','submission','feedback','export-analysis']){views[id]=()=>'';if(!pages.some(p=>p[0]===id))pages.push([id,id]);}
-  workspace=GerontikRoleWorkspace.connect({api,profile:()=>profile,roster:()=>selectedRoster,state:()=>db,document:()=>documentInfo,page:()=>page,week:()=>clinicalWeek,module:()=>clinicalModule,render:()=>render(),go:p=>{if(p==='skin'){clinicalModule='11';p='assessment';}go(p);},openWeek:(w,p,m,instrument)=>{clinicalWeek=w;if(m)clinicalModule=m;if(instrument&&typeof clinicalInstrument!=='undefined')clinicalInstrument=instrument;go(p);},flush,ask,exportSubmissionPdf,notice:toast,select:async id=>{selectedRoster=rosters.find(r=>r.id===id);if(!selectedRoster)throw Error('Peserta tidak tersedia.');const selector=$('#v6SelectStudent');if(selector)selector.value=id;await reloadPortfolio();}});
-  $('#accountName').textContent=profile.name;$('#accountControls').hidden=false;$('#headerPdfButton')?.removeAttribute('hidden');const mountNotifications=()=>{if(staff()&&window.GerontikNotifications)notifications=GerontikNotifications.mount({api,profile,rosters,onStudent:async r=>{selectedRoster=r;const selector=$('#v6SelectStudent');if(selector)selector.value=r.id;await reloadPortfolio().catch(saveError);},onNotice:toast})};$('#logoutAccount').hidden=false;$('#saveAccount').hidden=staff()||profile.roles.includes('pending');$('#saveAccount').onclick=()=>flush().catch(saveError);$('#logoutAccount').onclick=async()=>{try{await flush();generation++;sync?.close();await auth.auth.signOut();location.assign('portal.html?masuk=1');}catch(e){saveError(e);}};if(profile.roles.includes('pending')||!rosters.length){mountNotifications();return gate('Akun belum memiliki peserta atau penugasan aktif.');}selectedRoster=staff()?rosters[0]:rosters[0];if(!selectedRoster){mountNotifications();return gate('Belum ada mahasiswa tertaut Google dalam penugasan ini.');}document.getElementById('accountName').textContent=(staff()?profile.name:selectedRoster.name)+' · '+(staff()?'Dosen':'Mahasiswa');
-  if(staff()){const host=$('#portfolioSelector');host.hidden=false;const label=document.createElement('label');label.textContent='Portofolio mahasiswa bimbingan';const select=document.createElement('select');select.id='v6SelectStudent';for(const r of rosters){const option=document.createElement('option');option.value=r.id;option.textContent=r.name+' · '+(r.nim||'')+' · '+(r.group_name||'');select.append(option);}label.append(select);host.append(label);select.onchange=async()=>{selectedRoster=rosters.find(r=>r.id===select.value);try{await reloadPortfolio();}catch(e){gate(e.message);}};}
+  workspace=GerontikRoleWorkspace.connect({api,profile:()=>profile,roster:()=>selectedRoster,state:()=>db,document:()=>documentInfo,page:()=>page,week:()=>clinicalWeek,module:()=>clinicalModule,render:()=>render(),go:p=>{if(p==='skin'){clinicalModule='11';p='assessment';}go(p);},openWeek:(w,p,m,instrument)=>{clinicalWeek=w;if(m)clinicalModule=m;if(instrument&&typeof clinicalInstrument!=='undefined')clinicalInstrument=instrument;go(p);},flush,ask,exportSubmissionPdf,notice:toast,select:async id=>{if(!rosters.some(r=>r.id===id)){const fresh=await api('bootstrap');rosters=fresh.roster||[];const host=$('#portfolioSelector');host.hidden=false;host.replaceChildren();const label=document.createElement('label');label.textContent='Portofolio mahasiswa bimbingan';const select=document.createElement('select');select.id='v6SelectStudent';for(const r of rosters)select.add(new Option(r.name+' · '+(r.nim||'')+' · '+r.group_name,r.id));label.append(select);host.append(label);select.onchange=async()=>{selectedRoster=rosters.find(r=>r.id===select.value);try{await reloadPortfolio();}catch(e){saveError(e);}};}selectedRoster=rosters.find(r=>r.id===id);if(!selectedRoster)throw Error('Peserta tidak tersedia.');const selector=$('#v6SelectStudent');if(selector)selector.value=id;await reloadPortfolio();}});
+  $('#accountName').textContent=profile.name;$('#accountControls').hidden=false;$('#logoutAccount').hidden=false;
+  $('#logoutAccount').onclick=async()=>{try{await flush();generation++;sync?.close();await auth.auth.signOut();location.assign('portal.html?masuk=1');}catch(e){saveError(e);}};
+  $('#saveAccount').onclick=()=>flush().catch(saveError);
   const profileButton=$('#practiceProfile');
-  if(staff()){
-   profileButton.textContent='Verifikasi kelompok mahasiswa';
-   profileButton.onclick=()=>{const dialog=practiceDialog('Verifikasi kelompok mahasiswa');void reviewPracticeProfiles(dialog);};
-  }else{
-   $('#saveAccount').hidden=true;
-   $('#headerPdfButton')?.setAttribute('hidden','');
-   const roster=selectedRoster,user=session.user,params={p_roster_id:roster.id};
-   let data=await practiceProfile('get',params);
-   if(!data.request){
-    const host=$('#accountGate');
-    host.hidden=false;
-    data.request=await new Promise(resolve=>profileForm(host,user,roster,data,resolve));
+  async function openWorkspace(){
+   $('#accountName').textContent=(staff()?profile.name:selectedRoster.name)+' · '+(staff()?'Dosen':'Mahasiswa');
+   $('#saveAccount').hidden=staff();$('#headerPdfButton')?.toggleAttribute('hidden',!selectedRoster);
+   profileButton.hidden=false;profileButton.textContent=staff()?'Mahasiswa bimbingan':'Profil & kelompok';
+   if(staff())profileButton.onclick=()=>go('monitoring');
+   else profileButton.onclick=async()=>{if(sync?.dirty){await flush().catch(saveError);if(sync.dirty)return;}const dialog=practiceDialog('Profil mahasiswa');try{const fresh=await api('bootstrap');if(!dialog.isConnected)return;profileForm(dialog.querySelector('section'),session.user,selectedRoster,fresh.enrollment,async saved=>{enrollment=saved;dialog.close();await reloadPortfolio();$('#accountName').textContent=selectedRoster.name+' · Mahasiswa';toast('Profil tersimpan. Akun tetap aktif.');});}catch(e){dialog.querySelector('section').textContent=e.message;}};
+   if(staff()){
+    const host=$('#portfolioSelector');host.hidden=false;host.replaceChildren();
+    if(rosters.length){const label=document.createElement('label');label.textContent='Portofolio mahasiswa bimbingan';const select=document.createElement('select');select.id='v6SelectStudent';for(const r of rosters)select.add(new Option(r.name+' · '+(r.nim||'')+' · '+r.group_name,r.id));label.append(select);host.append(label);select.onchange=async()=>{selectedRoster=rosters.find(r=>r.id===select.value);try{await reloadPortfolio();}catch(e){saveError(e);}};}
+    else host.textContent='Belum ada mahasiswa pada periode ini. Mahasiswa akan muncul setelah menyimpan profil awal dan memilih pembimbing.';
    }
-   const displayName=saved=>{$('#accountName').textContent=saved.submitted_name+' · Mahasiswa';};
-   displayName(data.request);
-   profileButton.textContent='Profil & kelompok';
-   profileButton.onclick=async()=>{
-    const dialog=practiceDialog('Data mahasiswa');
-    try{
-     data=await practiceProfile('get',params);
-     if(!dialog.isConnected)return;
-     profileForm(dialog.querySelector('section'),user,roster,data,saved=>{
-      displayName(saved);dialog.close();toast(groupStatus[saved.status]);
-     });
-    }catch(err){dialog.querySelector('section').textContent=err.message;}
-   };
-   $('#saveAccount').hidden=false;
-   $('#headerPdfButton')?.removeAttribute('hidden');
+   await reloadPortfolio();
+   if(staff()&&window.GerontikNotifications)notifications=GerontikNotifications.mount({api,profile,rosters,onStudent:async r=>{selectedRoster=r;const selector=$('#v6SelectStudent');if(selector)selector.value=r.id;await reloadPortfolio().catch(saveError);},onNotice:toast});
+   const destination=location.hash.slice(1);if(pages.some(([id])=>id===destination)){page=destination;render();}
+   document.title='Askep Gerontik Terintegrasi - V6 · '+(staff()?'Dosen':'Mahasiswa');window.GerontikLoading?.hide();
   }
-  profileButton.hidden=false;
-  await reloadPortfolio();mountNotifications();const destination=location.hash.slice(1);if(pages.some(([id])=>id===destination)){page=destination;render();}document.title='Askep Gerontik Terintegrasi — V6 · '+(staff()?'Dosen':'Mahasiswa');
+  if(!staff()&&(enrollment?.required||!selectedRoster)){
+   $('#learningLayout').hidden=true;$('#accountGate').hidden=false;$('#saveAccount').hidden=true;$('#headerPdfButton')?.setAttribute('hidden','');window.GerontikLoading?.hide();
+   profileForm($('#accountGate'),session.user,selectedRoster,enrollment||{},async saved=>{enrollment=saved;await openWorkspace();});status('Lengkapi profil awal untuk mengaktifkan akun mahasiswa.');return;
+  }
+  await openWorkspace();
  }
+
  window.addEventListener('online',()=>{if(sync?.dirty&&!sync.conflict)flush().catch(saveError);});window.addEventListener('beforeunload',e=>{if(sync?.dirty){e.preventDefault();e.returnValue='';}});start().catch(e=>{if(e.status===401)location.replace('portal.html?masuk=1');else gate(e.message);});
 })();
+

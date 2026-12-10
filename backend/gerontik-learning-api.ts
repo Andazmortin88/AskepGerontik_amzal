@@ -4,6 +4,7 @@ const db=createClient(Deno.env.get('SUPABASE_URL')!,Deno.env.get('SUPABASE_SERVI
 import * as practice from './practice-schedule.ts';
 import {schema as analysisSchema} from './analysis-schema.ts';
 const PERIOD='uji-v7';
+const ENROLLMENT_OPTIONS={supervisors:[{email:'andazmortin@gmail.com',name:'Ns. Amzal Mortin Andas, M.Kep., Ph.D.'},{email:'indahkeperawatan89@gmail.com',name:'Ns. Indah Puspitasari, M.Kep.'}],groups:Array.from({length:10},(_,i)=>i+1),programs:['D3','Ners Reguler','Ners RPL']};
 const STAFF:Record<string,{name:string,roles:string[]}>= {
  'andazmortin@gmail.com':{name:'Amzal Mortin Andas',roles:['super_admin','lecturer']},
  'indahkeperawatan89@gmail.com':{name:'Indah Puspitasari',roles:['lecturer']}
@@ -103,7 +104,18 @@ Deno.serve(async(req)=>{
   if(action==='bootstrap'){
    const signedIn=auth.user.last_sign_in_at;
    if(!isLecturer(profile)&&typeof signedIn==='string'&&Number.isFinite(Date.parse(signedIn)))await must(db.from('gerontik_learning_login_events').upsert({auth_user_id:profile.userId,login_at:signedIn,email:profile.email,name:profile.name,account_status:profile.roles.includes('student')?'student':'pending'},{onConflict:'auth_user_id,login_at',ignoreDuplicates:true}));
-   return reply({status:'success',profile,roster:await scopedRoster(profile,period),period});
+   const roster=await scopedRoster(profile,period);
+   const enrollmentProfile=!isLecturer(profile)&&roster.length?await must<any>(db.from('gerontik_practice_profiles').select('*').eq('roster_id',roster[0].id).maybeSingle()):null;
+   return reply({status:'success',profile,roster,period,enrollment:{required:!isLecturer(profile)&&!enrollmentProfile?.activated_at,profile:enrollmentProfile,options:ENROLLMENT_OPTIONS}});
+  }
+  if(action==='enrollStudent'){
+   if(isLecturer(profile))throw new HttpError(403,'Akun dosen tidak memerlukan pendaftaran mahasiswa.');
+   const name=typeof p.name==='string'?p.name.trim():'',nim=typeof p.nim==='string'?p.nim.trim().toUpperCase():'';
+   if(period!==PERIOD||!name||name.length>120||/[\u0000-\u001f\u007f]/.test(name)||/^[=+@-]/.test(name)||!/^[A-Z0-9][A-Z0-9._/-]{0,39}$/.test(nim)||!ENROLLMENT_OPTIONS.supervisors.some(s=>s.email===p.supervisorEmail)||!Number.isInteger(p.group)||p.group<1||p.group>10||!ENROLLMENT_OPTIONS.programs.includes(p.program)||!Number.isSafeInteger(p.expectedRevision)||p.expectedRevision<0)throw new HttpError(400,'Lengkapi nama, NIM, pembimbing, kelompok 1–10, dan program yang tersedia.');
+   const result=await must<any>(db.rpc('gerontik_enroll_student',{p_actor:profile.userId,p_email:profile.email,p_period:period,p_name:name,p_nim:nim,p_supervisor:p.supervisorEmail,p_group:p.group,p_program:p.program,p_expected:p.expectedRevision}));
+   if(result.status==='success')return reply(result);
+   const messages:Record<string,string>={nim_taken:'NIM sudah digunakan pada akun lain. Periksa NIM atau hubungi dosen.',conflict:'Profil berubah di perangkat lain. Muat ulang sebelum menyimpan kembali.',forbidden:'Pendaftaran tidak tersedia untuk akun ini.',invalid:'Pilihan profil tidak valid.'};
+   return reply({...result,message:messages[result.status]||'Profil belum tersimpan.'},result.status==='forbidden'?403:result.status==='invalid'?400:409);
   }
   if(action==='loginNotifications'||action==='readLoginNotification'){
    if(!isLecturer(profile))throw new HttpError(403,'Notifikasi hanya untuk dosen atau super admin.');
