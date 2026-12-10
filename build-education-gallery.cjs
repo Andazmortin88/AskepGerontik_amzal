@@ -11,6 +11,7 @@ if(html.includes('<!-- education-gallery:start -->'))html=html.replace(/<!-- edu
 if(!html.includes('href="education-videos.css'))html=html.replace('</head>','<link rel="stylesheet" href="education-videos.css?v=20261210-1"></head>');
 if(!html.includes('src="education-videos-data.js'))html=html.replace('<script src="landing-premium.js','<script src="education-videos-data.js?v=20261210-1" defer></script><script src="education-videos.js?v=20261210-1" defer></script><script src="landing-premium.js');
 if(!html.includes('href="#video-edukasi-lansia"'))html=html.replace('<a href="#belajar">SOP, video & UKOM</a>','<a href="#belajar">SOP, video & UKOM</a><a href="#video-edukasi-lansia">Video edukasi lansia</a>').replace('<a href="#belajar">Sumber belajar</a>','<a href="#belajar">Sumber belajar</a><a href="#video-edukasi-lansia">Video edukasi</a>');
+html=html.replace('portal.js?v=court-1','portal.js?v=court-edu-20261210-1');
 // Keep the hidden progressive-enhancement wrapper visible only after a successful mount.
 fs.writeFileSync(path.join(root,'portal.html'),html);
 console.log('Built education gallery: '+data.videos.length+' verified videos, '+(data.categories.length-1)+' topics.');
