@@ -1,3 +1,5 @@
+> **Pembaruan onboarding 10 Desember 2026:** mahasiswa mengisi profil awal lalu langsung aktif tanpa persetujuan dosen. Dosen melewati form; menu tetap tampil meskipun kelas kosong. Navigasi 18 menu mahasiswa dan 22 menu dosen, loading bermerek dengan reduced motion, perbaikan permintaan berulang. Rincian: [ONBOARDING_REVIEW_20261210.md](ONBOARDING_REVIEW_20261210.md).
+
 > **Pembaruan 10 Desember 2026:** atas permintaan pengguna, 100 peserta dummy pada batch uji beserta portofolio/entri PDF uji terkait sudah dibersihkan. Data nyata **54 mahasiswa dan 108 pengkajian** dipertahankan; fingerprint demografi, butir, ringkasan instrumen, askep dan FINAL tidak berubah. Jangan mengimpor ulang daftar dummy ke data aktif. Galeri publik **36 video/Shorts YouTube, 7 topik** ditambahkan melalui [PR #8](https://github.com/Andazmortin88/AskepGerontik_amzal/pull/8). Lihat [VIDEO_EDUKASI_LANSIA.md](VIDEO_EDUKASI_LANSIA.md) untuk cakupan dan batas. Catatan roster dummy pada checkpoint lama di bawah ini bersifat historis.
 
 # Status aktif Askep Gerontik - 13 November 2026

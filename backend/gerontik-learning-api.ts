@@ -131,7 +131,7 @@ Deno.serve(async(req)=>{
    if(!isAdmin(profile)){if(!owners.length)return reply({status:'success',events:[]});q=q.in('auth_user_id',owners);}
    const events=await must<any[]>(q.order('login_at',{ascending:false}).order('id').limit(50));
    const receipts=events.length?await must<any[]>(db.from('gerontik_learning_login_receipts').select('event_id').eq('reader_id',profile.userId).in('event_id',events.map(e=>e.id))):[];
-   return reply({status:'success',events:events.map(e=>({...e,name:roster.find(r=>r.auth_user_id===e.auth_user_id)?.name||e.name,read:receipts.some(r=>r.event_id===e.id)}))});
+   return reply({status:'success',events:events.map(e=>{const student=roster.find(r=>r.auth_user_id===e.auth_user_id);return {...e,name:student?.name||e.name,account_status:student?'student':e.account_status,roster:student?{id:student.id,name:student.name,nim:student.nim,group_name:student.group_name,auth_user_id:student.auth_user_id}:null,read:receipts.some(r=>r.event_id===e.id)};})});
   }
   if(action==='notificationContact'||action==='saveNotificationContact'){
    if(!profile.roles.includes('student')||isLecturer(profile))throw new HttpError(403,'Pengaturan ini untuk akun mahasiswa sendiri.');
